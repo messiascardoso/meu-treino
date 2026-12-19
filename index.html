@@ -960,6 +960,15 @@
     </div>
   </div>
 
+  <!-- Aviso de fim do descanso -->
+  <div id="timerModal" class="modal-backdrop" role="alertdialog" aria-modal="true" aria-labelledby="timerModalTitle">
+    <div class="confirm-box">
+      <h3 id="timerModalTitle" class="confirm-title">⏰ Descanso finalizado!</h3>
+      <p class="confirm-text">Hora da próxima série.</p>
+      <button id="timerOkBtn" type="button" class="btn-confirm ok" style="width: 100%;">OK</button>
+    </div>
+  </div>
+
   <!-- Lightbox de Zoom -->
   <div id="lightbox" class="modal-backdrop" role="dialog" aria-modal="true">
     <div class="lightbox-header">
@@ -1229,32 +1238,45 @@
       // ==========================================
       // 4. Web Audio API Beep (100% offline)
       // ==========================================
-      function playBeep() {
+      var audioCtx = null;
+
+      // Precisa ser chamado dentro de um toque: celulares só liberam áudio assim
+      function unlockAudio() {
         try {
           var AudioCtx = window.AudioContext || window.webkitAudioContext;
           if (!AudioCtx) return;
-          var ctx = new AudioCtx();
-          var freqs = [587.33, 783.99, 1046.5];
-          freqs.forEach(function (f, i) {
-            var osc = ctx.createOscillator();
-            var gain = ctx.createGain();
-            osc.type = 'sine';
-            osc.frequency.value = f;
-            var start = ctx.currentTime + i * 0.16;
-            gain.gain.setValueAtTime(0.001, start);
-            gain.gain.exponentialRampToValueAtTime(0.2, start + 0.02);
-            gain.gain.exponentialRampToValueAtTime(0.001, start + 0.15);
-            osc.connect(gain);
-            gain.connect(ctx.destination);
-            osc.start(start);
-            osc.stop(start + 0.16);
-          });
+          if (!audioCtx) audioCtx = new AudioCtx();
+          if (audioCtx.state !== 'running') audioCtx.resume();
+        } catch (err) {}
+      }
+
+      // 3 apitos agendados; param sozinhos
+      function playBeep() {
+        try {
+          unlockAudio();
+          if (audioCtx) {
+            [0, 1, 2].forEach(function (i) {
+              var osc = audioCtx.createOscillator();
+              var gain = audioCtx.createGain();
+              osc.type = 'sine';
+              osc.frequency.value = 880;
+              var start = audioCtx.currentTime + i * 0.45;
+              gain.gain.setValueAtTime(0.001, start);
+              gain.gain.exponentialRampToValueAtTime(0.6, start + 0.02);
+              gain.gain.setValueAtTime(0.6, start + 0.2);
+              gain.gain.exponentialRampToValueAtTime(0.001, start + 0.25);
+              osc.connect(gain);
+              gain.connect(audioCtx.destination);
+              osc.start(start);
+              osc.stop(start + 0.25);
+            });
+          }
         } catch (err) {
           // Navegador pode bloquear áudio sem interação prévia
         }
         try {
           if (navigator && typeof navigator.vibrate === 'function') {
-            navigator.vibrate([160, 80, 160]);
+            navigator.vibrate([250, 200, 250, 200, 250]);
           }
         } catch (err) {}
       }
@@ -1590,36 +1612,79 @@
         }
       }
 
+      var timerEndsAt = 0;
+      var wakeLock = null;
+      var timerModal = document.getElementById('timerModal');
+
+      // Mantém a tela acesa durante o descanso (quando o navegador suporta)
+      function requestWakeLock() {
+        if (!navigator.wakeLock) return;
+        navigator.wakeLock.request('screen').then(function (lock) {
+          if (!isTimerRunning || wakeLock) lock.release();
+          else {
+            wakeLock = lock;
+            lock.addEventListener('release', function () {
+              if (wakeLock === lock) wakeLock = null;
+            });
+          }
+        }).catch(function () {});
+      }
+
+      function releaseWakeLock() {
+        if (!wakeLock) return;
+        wakeLock.release().catch(function () {});
+        wakeLock = null;
+      }
+
       function stopTimer() {
         if (timerInterval) {
           clearInterval(timerInterval);
           timerInterval = null;
         }
         isTimerRunning = false;
+        releaseWakeLock();
         updateTimerUI();
+      }
+
+      // Calcula pelo horário final: o navegador pode atrasar o setInterval
+      function tickTimer() {
+        if (!isTimerRunning) return;
+        remainingSeconds = Math.max(0, Math.ceil((timerEndsAt - Date.now()) / 1000));
+        updateTimerUI();
+        if (remainingSeconds === 0) {
+          stopTimer();
+          timerCard.classList.add('alert');
+          timerModal.classList.add('open');
+          playBeep();
+        }
       }
 
       function startTimer() {
         if (remainingSeconds <= 0) remainingSeconds = selectedSeconds;
         timerCard.classList.remove('alert');
         isTimerRunning = true;
+        timerEndsAt = Date.now() + remainingSeconds * 1000;
         updateTimerUI();
-
-        timerInterval = setInterval(function () {
-          remainingSeconds -= 1;
-          updateTimerUI();
-          if (remainingSeconds <= 0) {
-            stopTimer();
-            timerCard.classList.add('alert');
-            playBeep();
-            showToast('Descanso finalizado!');
-          }
-        }, 1000);
+        requestWakeLock();
+        timerInterval = setInterval(tickTimer, 250);
       }
 
       timerToggleBtn.addEventListener('click', function () {
+        unlockAudio();
         if (isTimerRunning) stopTimer();
         else startTimer();
+      });
+
+      document.getElementById('timerOkBtn').addEventListener('click', function () {
+        timerModal.classList.remove('open');
+        timerCard.classList.remove('alert');
+      });
+
+      // A tela perde o wake lock ao sair do app; ao voltar, atualiza e pede de novo
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState !== 'visible' || !isTimerRunning) return;
+        tickTimer();
+        if (isTimerRunning) requestWakeLock();
       });
 
       timerResetBtn.addEventListener('click', function () {
