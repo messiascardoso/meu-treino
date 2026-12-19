@@ -7,7 +7,9 @@ App de ficha de treino que funciona offline, direto no navegador. Feito só com 
 ### Treinos
 - Fichas de treino em abas (A, B, C…), com cartões de exercício expansíveis.
 - Marcar exercícios como concluídos, com barra de progresso da ficha.
-- Botão para resetar o progresso da ficha atual.
+- Botão para resetar o progresso da ficha atual (zera também os contadores de séries).
+- Um exercício aberto por vez; o aberto fica destacado com borda laranja.
+- **Contador de séries** em cada exercício, com botões − e + para ajuste manual.
 - Imagem de cada exercício, com ampliação (lightbox).
 - Campos **Como fazer** e **Dicas** em cada exercício.
 - Link do YouTube por exercício, com o vídeo exibido ao clicar.
@@ -15,6 +17,7 @@ App de ficha de treino que funciona offline, direto no navegador. Feito só com 
 ### Cronômetro de descanso
 - Tempos pré-definidos de 45s, 60s, 90s e 120s.
 - Alarme com 3 apitos e aviso na tela ao terminar.
+- Ao terminar o descanso, o contador de séries do exercício aberto sobe +1 automaticamente.
 - Mantém a tela ligada enquanto o cronômetro roda (Wake Lock).
 
 ### Cadastro
