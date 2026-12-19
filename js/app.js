@@ -45,14 +45,16 @@ document.getElementById('navDados').addEventListener('click', function () { show
 document.getElementById('resetTabBtn').addEventListener('click', function () {
   askConfirm(
     'Resetar checkboxes?',
-    'Desmarcar todos os checkboxes de "' + getFicha(activeTab).nome + '"? Suas cargas, séries, repetições e imagens serão mantidas.',
+    'Desmarcar todos os checkboxes de "' + getFicha(activeTab).nome + '"? Os contadores de séries serão zerados. Suas cargas, séries, repetições e imagens serão mantidas.',
     'Sim, resetar',
     function () {
       var openIds = getOpenCardIds();
       exercisesOf(activeTab).forEach(function (ex) {
         delete doneState[ex.id];
+        delete countsState[ex.id];
       });
       safeWriteObject(KEYS.done, doneState);
+      safeWriteObject(KEYS.counts, countsState);
       updateHeaderAndTabs();
       renderWorkouts(openIds);
       showToast('Checkboxes resetados!');

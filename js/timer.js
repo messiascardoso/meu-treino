@@ -117,6 +117,7 @@ function tickTimer() {
     timerCard.classList.add('alert');
     timerModal.classList.add('open');
     playBeep();
+    addSetToOpenExercise();
   }
 }
 

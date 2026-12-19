@@ -90,6 +90,31 @@ function updateHeaderAndTabs() {
   renderTabs();
 }
 
+// Contador de séries feitas
+function getCount(id) {
+  var n = parseInt(countsState[id], 10);
+  return n > 0 ? n : 0;
+}
+
+function setCount(id, value) {
+  var n = Math.max(0, Math.min(99, value));
+  if (n) countsState[id] = n;
+  else delete countsState[id];
+  safeWriteObject(KEYS.counts, countsState);
+  document.querySelectorAll('.card[data-id]').forEach(function (el) {
+    if (el.getAttribute('data-id') === id) {
+      el.querySelector('[data-count-value]').textContent = n;
+    }
+  });
+}
+
+// Fim do descanso: +1 série no exercício aberto
+function addSetToOpenExercise() {
+  var open = getOpenCardIds();
+  if (!open.length) return;
+  setCount(open[0], getCount(open[0]) + 1);
+}
+
 function getOpenCardIds() {
   var open = [];
   document.querySelectorAll('.card.open[data-id]').forEach(function (el) {
@@ -123,7 +148,8 @@ function renderWorkouts(openIds) {
     var isUploaded = src.indexOf('data:') === 0;
     var sourceText = !src ? 'Sem imagem' : (isUploaded ? 'Salva offline no aparelho' : src);
     var hasVideo = !!parseYoutubeUrl(ex.video);
-    var isOpen = Array.isArray(openIds) ? openIds.indexOf(ex.id) !== -1 : (index === 0);
+    // Só um exercício aberto por vez
+    var isOpen = Array.isArray(openIds) ? openIds[0] === ex.id : (index === 0);
 
     var card = document.createElement('article');
     card.className = 'card' + (isDone ? ' done' : '') + (isOpen ? ' open' : '');
@@ -146,6 +172,11 @@ function renderWorkouts(openIds) {
               '<path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path>' +
             '</svg>' +
           '</button>' +
+          '<div class="counter" role="group" aria-label="Séries feitas de ' + escapeHtml(ex.nome) + '">' +
+            '<button type="button" class="counter-btn" data-count="-1" aria-label="Diminuir">&minus;</button>' +
+            '<span class="counter-value" data-count-value aria-live="polite">' + getCount(ex.id) + '</span>' +
+            '<button type="button" class="counter-btn" data-count="1" aria-label="Aumentar">+</button>' +
+          '</div>' +
         '</div>' +
 
         '<div class="inputs-grid">' +
@@ -194,8 +225,20 @@ function renderWorkouts(openIds) {
     // Abrir / fechar accordion
     var trigger = card.querySelector('.accordion-trigger');
     trigger.addEventListener('click', function () {
-      var nowOpen = card.classList.toggle('open');
+      var nowOpen = !card.classList.contains('open');
+      document.querySelectorAll('.card.open').forEach(function (el) {
+        el.classList.remove('open');
+        el.querySelector('.accordion-trigger').setAttribute('aria-expanded', 'false');
+      });
+      card.classList.toggle('open', nowOpen);
       trigger.setAttribute('aria-expanded', nowOpen ? 'true' : 'false');
+    });
+
+    // Contador manual
+    card.querySelectorAll('[data-count]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        setCount(ex.id, getCount(ex.id) + parseInt(btn.getAttribute('data-count'), 10));
+      });
     });
 
     // Checkbox concluído

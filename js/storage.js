@@ -6,6 +6,7 @@
 var KEYS = {
   done: 'treino_offline_done_v3',
   loads: 'treino_offline_loads_v3',
+  counts: 'treino_offline_counts_v1',
   images: 'treino_offline_images_v3',
   tab: 'treino_offline_tab_v3',
   theme: 'treino_offline_theme_v3',
@@ -69,6 +70,7 @@ function escapeHtml(str) {
 // Estado das chaves originais
 var doneState = safeReadObject(KEYS.done);
 var loadsState = safeReadObject(KEYS.loads);
+var countsState = safeReadObject(KEYS.counts); // séries feitas por exercício
 var imagesState = safeReadObject(KEYS.images); // só leitura: imagens trocadas na versão anterior
 
 // ==========================================
